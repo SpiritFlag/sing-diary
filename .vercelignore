@@ -1,0 +1,6 @@
+.local/developlog-activity/**
+.env*
+!.env.example
+tests/**
+playwright-report/**
+test-results/**

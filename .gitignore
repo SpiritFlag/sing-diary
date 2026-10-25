@@ -1,0 +1,14 @@
+/.local/developlog-activity/
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+.env*
+!.env.example
+.vercel/
+.neon
+*.tsbuildinfo
+next-env.d.ts
+*.log

@@ -324,6 +324,16 @@ TJ/KY 점수는 합산하지 않고 null은 제외, 0은 포함해. 같은 Entry
 
 ## 📌 이관 메모
 
+## 운영 배포 · 2026-10-25
+
+- 사용자 승인으로 공개 GitHub `SpiritFlag/sing-diary` main과 신규 Vercel `sing-diary-app`을 연결했어. main push의 Git 운영 배포 READY를 확인했어.
+- Universe 운영 인증과 신규 Neon production 브랜치의 빈 `sing_diary_production` DB를 사용해. 개발/Preview 인증과 DB는 분리했어.
+- 임시 주소에서 HTTPS/인증된 DB 조회/비로그인 401을 확인한 뒤 `sing-diary.spiritflag.work`를 새 앱으로 전환했고, 전환 후 세션과 DB 조회를 재확인했어.
+- 예전 배포/DB는 보존했고 실제 자료 이전·삭제·초기화는 수행하지 않았어. 운영 DB 쓰기 시험과 새로운 OAuth 로그인, 03·04·06의 남은 사용자/실기기 관찰을 완료로 바꾸지는 않아.
+- 대상·환경변수·Git 자동 배포·복구 정보는 [DEPLOYMENT.md](DEPLOYMENT.md)에 기록했어.
+
+## 원안 이관 기록
+
 - 기존 6개 작업의 범위·순서·22개 완료 조건·검증 방법·추천 실행 설정과 이유를 보존했어.
 - 디로그의 Topic/Work 버전을 읽으라는 실행 지침은 이 문서와 현재 코드의 상태를 대조하는 방식으로 바꿨어.
 - 외부 Topic을 열지 않아도 이해할 수 있도록 당시 합의와 모델·복귀 계약의 요약을 앞부분에 포함했어.

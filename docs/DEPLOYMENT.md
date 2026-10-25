@@ -59,4 +59,12 @@ Vercel build에는 마이그레이션/seed 명령을 넣지 않았다. 매 push�
 - 신규 Vercel Git 연결, 환경 준비, 빈 운영 DB의 생성 전용 마이그레이션 완료.
 - 운영 DB 초기 검증: Visit/Song/Entry 각 0개, migration 1개.
 - 운영 인증 키/Universe 기본 도메인 검증 완료. Git 이력 비밀정보 검사에서는 실제 값 노출 없이 합성 테스트 문자열만 확인했다.
-- 배포 빌드·실제 로그인·주소 전환 결과는 검증 후 아래에 추가한다.
+- 최초 main push `74a2ab7`가 Git 연동으로 운영 배포 `dpl_2PKD8aER8khsNBN2cX6VLuvVpqC5`를 자동 생성했고 READY/source=git/region=sin1을 확인했다. 별도 CLI deploy는 사용하지 않았다.
+- 임시 검증 주소의 DNS/TLS 정상, 홈·로그인·favicon HTTP 200, 비로그인/위조 owner의 me/today/stats 401 및 private/no-store를 확인했다.
+- 실제 브라우저에서 기존 Universe 운영 로그인 세션 인식과 새 운영 DB의 오늘 기록 0곡 조회를 확인했다. 새 OAuth 로그인 절차나 운영 DB 쓰기 시험은 수행하지 않았다.
+- 사용자 승인대로 `sing-diary.spiritflag.work` 도메인을 신규 프로젝트로 이동했다. 기존 DNS 레코드는 바꾸지 않았고 Vercel 도메인 소속/verified 상태 및 전환 후의 로그인된 오늘 기록 조회를 재확인했다.
+- 예전 운영 배포 `dpl_9YKasXLmqZeAv99zCxCgk5myr2r4`(코드 `b1bc3834`)와 예전 DB는 보존한다. `dev.sing-diary.spiritflag.work`와 `sing-diary.vercel.app`도 예전 프로젝트에 유지한다.
+- 검증한 로컬 변경: typecheck/lint, 단위 32개 통과(운영 마이그레이션 대상 방어 포함). Vercel npm ci/build 성공 및 최초 배포의 audit 0 vulnerabilities를 관찰했다.
+- Git 전체 이력 비밀정보 검사: 206개 blob, 합성 테스트 문자열 7건만 확인, 실제 키/DB 비밀번호 검출 0건. `.local`, 환경 파일, 로컬 인증/검증 산출물은 push하지 않았다.
+
+운영 주소: [Sing Diary](https://sing-diary.spiritflag.work) · [GitHub](https://github.com/SpiritFlag/sing-diary) · [Vercel 프로젝트](https://vercel.com/spiritflag-universe/sing-diary-app).

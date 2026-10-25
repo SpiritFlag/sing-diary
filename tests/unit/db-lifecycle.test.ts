@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "postgresql://synthetic:secret@ep-synthetic-pooler.ap-southeast-1.aws.neon.tech/sing_diary?sslmode=verify-full");
   vi.stubEnv("DATABASE_ALLOWED_HOST", "ep-synthetic-pooler.ap-southeast-1.aws.neon.tech");
   vi.stubEnv("DATABASE_ALLOWED_NAME", "sing_diary");
-  mock.Pool.mockImplementation(function () { return { on: vi.fn() }; });
+  mock.Pool.mockImplementation(function (options) { return { on: vi.fn(), options }; });
 });
 
 it("opens no pool at import and attaches a single lazy pool across calls", async () => {
@@ -29,5 +29,15 @@ it("refuses an unapproved host before opening a connection", async () => {
   const { getDb } = await import("@/server/db");
   expect(() => getDb()).toThrow("허용");
   expect(mock.Pool).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+});
+
+it("never reuses a previous DB pool after the configured target changes", async () => {
+  const { getDb } = await import("@/server/db");
+  getDb();
+  vi.stubEnv("DATABASE_URL", "postgresql://synthetic:secret@ep-synthetic-pooler.ap-southeast-1.aws.neon.tech/other_database?sslmode=verify-full");
+  vi.stubEnv("DATABASE_ALLOWED_NAME", "other_database");
+  expect(() => getDb()).toThrow("이전 연결을 재사용하지 않도록");
+  expect(mock.Pool).toHaveBeenCalledTimes(1);
   vi.unstubAllEnvs();
 });

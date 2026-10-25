@@ -4,7 +4,8 @@
 
 01 기반 작업: Next.js 앱, Universe Clerk 연결 지점, 서버 owner 경계,
 계정별 Query 캐시/탭 저장소, lazy PostgreSQL 연결과 테스트 기반을 구성했다.
-방문·곡·선곡·점수 API는 02부터 구현한다. 홈의 빈 기록장은 실제 미구현 상태를 표시한다.
+02의 방문·곡·선곡·점수 API와 DB 제약까지 구현했다. 화면 연결은 03에서 진행하며,
+홈의 빈 기록장은 화면 기능이 아직 연결되지 않은 상태를 표시한다. 데이터/API 계약은 [SPEC](SPEC.md)을 따른다.
 
 Node.js 22.12 이상이 필요하며 현재 검증 환경은 Windows / Node.js 24.18.0 / npm 11.16.0이다.
 패키지는 정확한 버전과 `package-lock.json`으로 고정한다.
@@ -26,7 +27,7 @@ Clerk의 keyless 임시 앱 생성은 사용하지 않는다.
 | --- | --- | --- |
 | 인증 | 기존 Universe Clerk 앱의 개발 인스턴스 | 개발 키로 로그인·로그아웃. 공유 앱의 설정 변경/테스트 사용자 생성은 별도 합의 |
 | 개발 DB | 새 `sing-diary` Neon 프로젝트 / `development` 브랜치 / `sing_diary` DB | 신규 앱 구현과 합성 데이터 |
-| 테스트 DB | 같은 신규 프로젝트 / `sing_diary_test` DB | 별도 명시적 테스트 연결. 현재 테스트는 임시 테이블+rollback만 사용 |
+| 테스트 DB | 같은 신규 프로젝트 / `sing_diary_test` DB | 명시적 테스트 연결. 합성 owner의 데이터만 생성/정리하고 다른 자료는 보존 |
 | 기존 운영 | `sing-diary-legacy` 및 기존 배포 | 변경·초기화·마이그레이션·자료 이전 금지 |
 | 배포 | 아직 연결하지 않음 | 신규 Vercel 연결/Preview/운영 배포는 별도 요청 시 진행 |
 
@@ -65,8 +66,15 @@ Universe 앱의 **개발** 인스턴스 키 두 개를 설정한다.
 테스트 연결은 앱 URL로 대체하지 않는다. 앱과 동일한 호스트/DB 조합은 pooled/direct 표기가 달라도 거절한다.
 호스트와 DB 이름을 모두 함께 바꾸면 다른 DB를 승인하는 셈이므로 기존 운영 값을 넣지 않는다.
 `NODE_ENV=production`인 로컬 build와 운영 자원 사용 승인은 별개다. 자원 환경은 `SING_DIARY_ENV`로 명시한다.
+이미 열린 Pool의 연결 설정과 현재 URL이 달라지면 이전 DB로 요청을 보내지 않고 실패한다. DB 연결 설정을 바꾼 뒤 서버를 재시작한다.
 
 ## 검증
+
+스키마 수정 뒤 `npm run db:generate`로 SQL을 생성하고 먼저 `npm run test:db`를 실행한다.
+이 명령의 pretest 단계는 테스트 DB에 Drizzle migration을 적용한다. 통과 후
+`npm run db:migrate:dev`로 **새 프로젝트의 개발 DB에만** 같은 SQL을 적용한다.
+스크립트는 승인된 endpoint·DB 이름과 비운영 환경을 확인하고 직접 연결을 사용한다.
+운영 DB용 실행 명령과 reset/drop/truncate 명령은 제공하지 않는다.
 
 ```sh
 npm run typecheck
@@ -78,8 +86,9 @@ npm run test:e2e
 npm audit
 ```
 
-- `npm test`: 설정 방어, Clerk 서버 어댑터, 계정 캐시/초안 격리, lazy Pool 수명 단위 테스트.
-- `npm run test:db`: 실제 PostgreSQL의 연결 대상 확인, pg+Drizzle 조회, 임시 테이블에서 소수점 문자열 왕복 후 rollback.
+- `npm test`: 설정 방어, Clerk 서버 어댑터, 계정 캐시/초안 격리, Pool 수명, 점수/날짜 정책과 HTTP 입력 방어 테스트.
+- `npm run test:db`: 실제 Postgres의 연결 대상, UNIQUE/복합 FK/CHECK, 동시 방문/선곡/순서/revision, 정밀도와 원자성, 제한 조회, 실제 HTTP 핸들러까지 검증.
+  각 실행에서 만든 무작위 합성 owner의 데이터만 정리한다. 인증 어댑터는 mock이며 도메인 함수와 SQL은 실제 실행한다.
   연결 설정이 없으면 **실패**한다. skip이나 앱 DB 대체로 통과시키지 않는다.
 - `npm run test:e2e`: 키 없는 격리 모드로 production build/start하고 모바일 Chromium에서 홈, 로그인 준비 화면, 비인증 API 401을 확인한다.
   3100 포트를 사용하며 기존 서버를 재사용하지 않는다. 개발 서버와 동시에 실행하지 않는 것을 권장한다.
@@ -91,6 +100,8 @@ OAuth 로그인 절차를 처음부터 실행하거나 실제 브라우저에서
 
 `@vercel/cli-config`가 고정한 구버전 Zod의 취약점을 해소하기 위해 같은 4.x의 수정 버전을
 루트 `zod`와 일치시키는 좁은 npm override를 두었다. 변경/제거 시 audit과 build를 다시 확인한다.
+Drizzle Kit의 구형 loader 하위 `esbuild`에도 수정된 `0.25.12`를 지정했다.
+이 도구의 development server는 사용하지 않으며 실제 schema generation으로 호환성을 확인한다.
 
 ## 최소 구조
 
@@ -108,6 +119,7 @@ tests/e2e/                실제 앱 서버 + 모바일 브라우저 검증
 ```
 
 도메인 repository/DI container, 별도 백엔드, 운영 migration/reset 명령은 만들지 않았다.
+`visits.ts`/`songs.ts`/`entries.ts`가 기능별 서버 함수이고 `schema.ts`/`drizzle/`가 DB 계약이다.
 Query 캐시는 계정 경계에서 새로 만들며 이전 요청을 취소하고 캐시를 정리한다.
 탭 저장소에서는 `sing-diary:` 접두사만 정리하고, 같은 계정의 새로고침은 초안을 보존한다.
 다른 계정으로 바뀌면 저장소 정리가 끝난 뒤에만 하위 화면을 마운트한다.

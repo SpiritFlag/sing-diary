@@ -31,12 +31,12 @@ export function useRestorePlace(url: string, ready: boolean) {
     if (!place) { window.scrollTo(0, 0); return; }
     let second = 0;
     const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => {
-      const anchor = document.getElementById(place.anchor);
+      const anchor = document.getElementById(place.anchor) ?? (place.position === undefined ? null : [...document.querySelectorAll<HTMLElement>("[data-return-position]")].sort((a, b) => Math.abs(Number(a.dataset.returnPosition) - place.position!) - Math.abs(Number(b.dataset.returnPosition) - place.position!))[0]);
       if (anchor) {
         window.scrollBy(0, anchor.getBoundingClientRect().top - place.offset);
         const focus = anchor.querySelector<HTMLElement>("[data-return-focus]") ?? anchor;
         focus.focus({ preventScroll: true });
-      } else window.scrollTo(0, place.scrollY);
+      } else window.scrollTo(0, place.anchor.startsWith("entry-") ? 0 : place.scrollY);
     }); });
     return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
   }, [url, ready]);

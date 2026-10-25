@@ -114,6 +114,17 @@ Drizzle Kit의 구형 loader 하위 `esbuild`에도 수정된 `0.25.12`를 지�
 
 ## 최소 구조
 
+04 검증은 `npm test`, `npm run test:db`, `npm run test:e2e`로 실행한다.
+추가 브라우저 시나리오는 쓰기 전 단절·반영 후 응답 유실·두 탭 충돌·401·삭제 행·35분 가상 시간/cache GC를 다룬다.
+계정 전환 중 진행 요청의 abort와 늦은 응답 무시는 컴포넌트 단위 테스트로 검증한다.
+가상 시간과 모바일 에뮬레이션은 실제 휴대폰의 앱 전환/키보드/OS 정지를 대신하지 않는다.
+
+`npm run build` 다음 `npm run test:perf`는 별도 `sing_diary_test`에 실행별 합성 owner로
+365방문×30곡/곡 1,000개를 만들고 실제 SQL/API와 production UI를 측정한다. 종료 시 그 owner만 정리한다.
+3110 포트를 사용하므로 E2E와 순차 실행한다. 인증 어댑터와 API 전달 경계의 한계는 [PERFORMANCE.md](PERFORMANCE.md)를 확인한다.
+원시 보고서는 Git/배포에서 제외한 `.local/performance/report.json`에 남으며, 검토한 결과만 문서로 보존한다.
+`SING_DIARY_METRICS=1`로 성공 API의 숫자 계측 헤더를 켤 수 있다. 기본값은 꺼짐이다.
+
 ```text
 src/app/                  App Router 페이지와 HTTP Route Handler
 src/components/           인증 메뉴와 계정별 단일 QueryProvider

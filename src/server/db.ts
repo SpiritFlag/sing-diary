@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { attachDatabasePool } from "@vercel/functions";
 import { databaseTarget } from "@/lib/config";
 import * as schema from "./schema";
+import { measurePool } from "./metrics";
 
 const globalDb = globalThis as typeof globalThis & { singDiaryPool?: Pool };
 
@@ -14,7 +15,7 @@ export function getDb() {
     throw new Error("DB 연결 설정이 바뀌었습니다. 이전 연결을 재사용하지 않도록 서버를 재시작하세요.");
   }
   if (!globalDb.singDiaryPool) {
-    const pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 5_000, connectionTimeoutMillis: 10_000 });
+    const pool = measurePool(new Pool({ connectionString, max: 5, idleTimeoutMillis: 5_000, connectionTimeoutMillis: 10_000 }));
     pool.on("error", () => console.error("Sing Diary DB idle connection error"));
     attachDatabasePool(pool);
     globalDb.singDiaryPool = pool;

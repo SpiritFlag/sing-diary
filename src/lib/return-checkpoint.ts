@@ -3,6 +3,7 @@ import { z } from "zod";
 const placeSchema = z.object({
   url: z.string().max(2_000), anchor: z.string().max(100), offset: z.number().finite(), scrollY: z.number().finite().nonnegative(),
   cursor: z.string().max(300).nullable(),
+  position: z.number().int().positive().optional(),
 });
 const checkpointSchema = placeSchema.extend({ key: z.uuid(), version: z.literal(1) });
 export type Place = z.infer<typeof placeSchema>;
@@ -33,7 +34,8 @@ export function savedPlace(url: string): Place | null {
 export function forgetPlace(url: string) { try { sessionStorage.removeItem(placeKey(url)); } catch {} }
 export function capturePlace(url: string, anchor: string, cursor: string | null): Place {
   const node = document.getElementById(anchor);
-  const place = { url: safeReturnUrl(url), anchor, offset: node?.getBoundingClientRect().top ?? 0, scrollY: window.scrollY, cursor };
+  const position = Number(node?.dataset.returnPosition);
+  const place = { url: safeReturnUrl(url), anchor, offset: node?.getBoundingClientRect().top ?? 0, scrollY: window.scrollY, cursor, ...(Number.isInteger(position) && position > 0 ? { position } : {}) };
   write(placeKey(place.url), place);
   return place;
 }

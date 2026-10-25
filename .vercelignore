@@ -1,4 +1,5 @@
 .local/developlog-activity/**
+.local/performance/**
 .env*
 !.env.example
 tests/**

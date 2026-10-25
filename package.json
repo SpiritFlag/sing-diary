@@ -14,6 +14,8 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project database",
+    "test:perf": "vitest run --project performance",
+    "pretest:perf": "npm run db:migrate:test",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:seed:dev": "node --env-file-if-exists=.env.local scripts/seed-demo.ts",

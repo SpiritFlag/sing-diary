@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { authenticatedOwner } from "./auth";
 import { getDb, type DiaryDb } from "./db";
 import { DiaryError } from "./errors";
+import { emptyMetrics, requestMetrics, timingHeader } from "./metrics";
 
 export const queryInput = (request: Request) => Object.fromEntries(new URL(request.url).searchParams);
 
@@ -28,17 +29,26 @@ export async function jsonBody(request: Request): Promise<unknown> {
   } finally { reader.releaseLock(); }
 }
 
-export async function api(request: Request, action: (db: DiaryDb, ownerId: string) => Promise<{ data: unknown; status?: number }>) {
+export async function api(request: Request, action: (db: DiaryDb, ownerId: string) => Promise<{ data: unknown; status?: number }>): Promise<Response> {
+  if (process.env.SING_DIARY_METRICS === "1" && !requestMetrics.getStore()) return requestMetrics.run(emptyMetrics(), () => api(request, action));
+  const metrics = requestMetrics.getStore(), started = performance.now();
   const headers = { "Cache-Control": "private, no-store", "Vary": "Cookie" };
   try {
+    const authStarted = performance.now();
     const ownerId = await authenticatedOwner();
+    if (metrics) metrics.auth = performance.now() - authStarted;
     if (!ownerId) throw new DiaryError("UNAUTHENTICATED", 401, "로그인이 필요합니다.");
     if (!["GET", "HEAD"].includes(request.method)) {
       const origin = request.headers.get("origin");
       if (origin && origin !== new URL(request.url).origin) throw new DiaryError("ORIGIN_MISMATCH", 403, "다른 사이트에서 보낸 저장 요청입니다.");
     }
     const result = await action(getDb(), ownerId);
-    return Response.json(result.data, { status: result.status ?? 200, headers });
+    if (!metrics) return Response.json(result.data, { status: result.status ?? 200, headers });
+    const responseStarted = performance.now(), serialized = JSON.stringify(result.data);
+    metrics.bytes = Buffer.byteLength(serialized);
+    metrics.response = performance.now() - responseStarted;
+    metrics.total = performance.now() - started;
+    return new Response(serialized, { status: result.status ?? 200, headers: { ...headers, "Content-Type": "application/json", "Server-Timing": timingHeader(metrics), "X-Diary-Queries": String(metrics.queries), "X-Diary-Bytes": String(metrics.bytes) } });
   } catch (error) {
     if (error instanceof DiaryError) return Response.json({ error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) } }, { status: error.status, headers });
     if (error instanceof ZodError) return Response.json({ error: { code: "INVALID_INPUT", message: "입력을 확인하세요.", fields: error.issues.map(issue => ({ path: issue.path.join("."), message: issue.message })) } }, { status: 422, headers });

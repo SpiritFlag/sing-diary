@@ -55,6 +55,8 @@
 | `/api/songs` | GET | `q?,brand?,missing?,limit?,cursor?` → `{items,nextCursor}`, ID DESC, 페이지 내 TJ/KY 메타 포함 |
 | `/api/songs/:id` | GET | 곡 상세+variants |
 | `/api/songs/:id` | PATCH | `{field,value,brand?}` → 곡 상세+variants. 한 번에 한 필드만 수정 |
+| `/api/songs/:id/history` | GET | `brand?,period?,limit?,cursor?` → `{song,range,brand,summary,items,nextCursor}` |
+| `/api/stats` | GET | `brand?,period?,sort?,limit?` → `{range,brand,sort,minimumScoreSamples,limit,items}` |
 | `/api/entries/:id` | GET | Entry+현재 표시 제목/가수/번호/지원 상태 |
 | `/api/entries/:id/score` | PATCH | `{score:string\|null,revision:number}` → `{entry,todaySummary}` |
 | `/api/today` | GET | `{visitId,visitDate,total,scored,pending}` |
@@ -107,7 +109,7 @@ HTTP 핸들러 통합 테스트는 실제 Postgres와 실제 핸들러를 쓰되
 상위 방문 목록 위치와 상세 곡 행 위치는 각각 자신의 URL로 보존한다.
 
 같은 문서의 정상 왕복은 메모리 표식과 history state를 함께 확인해 `router.back()`한다.
-새로고침/직접 진입은 이 메모리 표식이 없으므로 허용된 `/visits`, `/visits/:uuid`, `/songs`, `/songs/:uuid`, `/today` 내부 URL로 replace한다.
+새로고침/직접 진입은 이 메모리 표식이 없으므로 허용된 `/visits`, `/visits/:uuid`, `/songs`, `/songs/:uuid`, `/songs/:uuid/history`, `/stats`, `/today` 내부 URL로 replace한다.
 외부/프로토콜 상대/역슬래시 URL은 거절한다. 복귀 URL 검증은 서버 인증/owner 검증을 대신하지 않는다.
 
 복귀 시 행의 화면 내 상대 offset을 맞추고 해당 선곡 버튼으로 포커스를 복원한다.
@@ -146,6 +148,32 @@ missing은 all/title/artist/number/unknown/unsupported다. title 결손은 공�
 선택 곡 상세 캐시/방문 Entry의 표시 메타를 갱신하며 점수/revision은 수정하지 않는다.
 메타 편집/번호 등록은 검색 결과의 포함 여부를 바꾸므로 내 곡 목록 캐시만 비운다. 다음 진입 시 저장된 커서의 한 페이지를 새로 읽고 과거 방문 목록은 재조회하지 않는다.
 곡 검색 선곡과 번호 선등록 모두 기존 전용 점수 화면/초안/내부 URL·커서·행 복귀 계약을 사용한다.
+
+## 곡별 이력·애창곡·기기별 통계
+
+`/stats`는 기기와 기간에 따른 순위를 제공한다. `/songs/:uuid/history`는 곡의 기기별 요약과 선택 기기의 방문별 기록/그래프를 제공한다.
+내 곡의 이력 링크, 곡 정보의 ‘점수 이력 보기’, 과거 방문/오늘 기록의 곡 제목에서도 이력으로 진입한다.
+
+- 기간: 기본 최근 90일(오늘 포함 90개의 날짜), 최근 1년(365일), 전체. 끝 날짜는 서울의 오늘이고 미래 방문은 제외한다.
+- 시간 기준: Entry 생성/수정 시각이 아닌 Visit의 방문 날짜다. 과거 기록을 오늘 입력해도 해당 방문일로 집계한다.
+- 분리: TJ와 KY를 합산하지 않는다. 이력의 두 요약 카드도 각각 해당 기간 전체에 대한 별도 집계다.
+- 횟수: 선곡 횟수는 미채점 포함, 채점 표본은 null 제외/0 포함이다. 평균/최고도 null 제외/0 포함이다.
+- 최근: 최근 선곡일은 미채점 포함, 최근 채점 점수/날짜는 마지막 유효 점수가 있는 방문을 뜻한다.
+- 순위: 자주 부른 곡은 선곡 횟수 DESC → 최근 방문 DESC → 곡 UUID DESC. 평균 점수 순위는 채점 3회 이상, 원래 평균 DESC → 채점 표본 수 DESC → 곡 UUID DESC다.
+- 표시: 평균은 DB numeric으로 계산하고 소수 셋째 자리로 반올림한다. 개별 TJ 점수는 정수, KY는 소수 셋째 자리다. 평균의 반올림 표시가 같아도 원래 평균이 다르면 순위가 다를 수 있다.
+- 제한: 순위 기본 상위 20곡/최대 50곡, 곡 이력 기본 20회/최대 50회. 방문 날짜 DESC + Entry UUID DESC의 커서로 이전 구간을 조회한다. 범위 집계와 현재 페이지의 크기를 구분한다.
+
+집계는 기존 owner 범위의 Entry/Visit/Song을 SQL로 계산한다. 통계 저장소·배치·새 테이블/인덱스는 추가하지 않았다.
+개인 API의 인증/소유권 검사, strict 입력과 private/no-store 응답을 유지한다.
+이력 응답은 메모를 제외한 곡 메타와 기기별 요약, 현재 페이지의 방문/점수만 포함한다.
+
+SVG는 현재 페이지를 오래된 방문부터 0~100 고정 축으로 그린다. null 구간은 잇지 않고 0은 실제 점으로 표시한다.
+정확한 날짜/점수와 미채점은 별도의 표에서도 모두 읽을 수 있다. 그래프가 없는 빈 상태에도 숫자 목록/안내를 유지한다.
+이력의 ‘오늘 선곡’은 기존 미채점 저장/점수 입력/복귀를 재사용한다. 원 방문 링크도 제공한다.
+선곡/점수 저장은 해당 곡 이력 및 통계 키를 stale 처리한다. 다음 진입 시 캐시를 먼저 보여주고 제한 조회로 갱신한다.
+갱신으로 위에 새 기록이 생기면 원 행의 offset/포커스를 다시 복원한다. 실시간 탭 간 동기화 기능은 아니다.
+
+자동 검증은 수치/날짜/권한·필터·표본 기준·선곡/복귀를 확인한다. 그래프 없이 숫자만으로 이해하는 실제 사용성은 별도의 사용자 관찰 항목이다.
 
 ### 04의 수명·실패 방어와 계측
 

@@ -132,6 +132,11 @@ Drizzle Kit의 구형 loader 하위 `esbuild`에도 수정된 `0.25.12`를 지�
 Windows에서 빌드와 단위 테스트 동시 실행 시 모듈 import가 5초 제한을 넘긴 관측이 있어, 부하가 높으면 순차 실행하거나 `npm test -- --maxWorkers=2`를 사용한다. 테스트 제한을 늘려 숨기지는 않았다.
 2026-10-25 사용자 결정에 따라 디로그 조회/기록/복구 재시도는 종료했으며, 이후 진행 기록은 로컬 문서와 Git으로 관리한다.
 
+06의 `/stats`와 `/songs/:uuid/history`는 기존 Entry를 읽는 화면이다. DB migration이나 운영 데이터 수정 없이 사용한다.
+`tests/database/history.test.ts`는 실제 별도 테스트 DB에 실행별 합성 owner를 만들고 0/null, 기기 분리, 방문일 기간/미래 제외, 반올림, 표본 3회, 소유권/HTTP 인증을 확인한 뒤 그 owner만 정리한다.
+`tests/e2e/history.spec.ts`는 합성 REST 응답을 사용해 순위 기준/표본 표시, 페이지 제한, 숫자 표/그래프, 새 선곡 후 원 행 복귀와 빈 상태/401을 검증한다. 실제 DB 통합 시험과 구분한다.
+기본 기간/집계 정의는 [SPEC.md](SPEC.md)의 ‘곡별 이력·애창곡·기기별 통계’를 기준으로 한다.
+
 ```text
 src/app/                  App Router 페이지와 HTTP Route Handler
 src/components/           인증 메뉴와 계정별 단일 QueryProvider

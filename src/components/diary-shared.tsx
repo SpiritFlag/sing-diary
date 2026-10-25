@@ -5,7 +5,7 @@ import { ApiError } from "@/lib/diary-api";
 import { useToday } from "./diary-query";
 
 export function DiaryNav() {
-  return <nav className="diary-nav" aria-label="기록장 메뉴"><Link href="/visits">지난 방문</Link><Link href="/today">오늘의 기록</Link><Link href="/songs">내 곡</Link></nav>;
+  return <nav className="diary-nav" aria-label="기록장 메뉴"><Link href="/visits">지난 방문</Link><Link href="/today">오늘의 기록</Link><Link href="/songs">내 곡</Link><Link href="/stats">통계</Link></nav>;
 }
 export function TodaySummary() {
   const today = useToday();

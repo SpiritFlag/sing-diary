@@ -9,6 +9,9 @@ it("accepts only diary-internal return destinations", () => {
   expect(safeReturnUrl("/today")).toBe("/today");
   expect(safeReturnUrl("/songs?q=12345&brand=KY")).toBe("/songs?q=12345&brand=KY");
   expect(safeReturnUrl("/songs/export")).toBe("/today");
+  expect(safeReturnUrl("/stats?brand=TJ")).toBe("/stats?brand=TJ");
+  expect(safeReturnUrl("/songs/00000000-0000-4000-8000-000000000001/history?brand=KY")).toContain("/history?brand=KY");
+  expect(safeReturnUrl("/songs/not-an-id/history")).toBe("/today");
 });
 it("stores only navigation coordinates and recognizes a same-document score history", () => {
   const place = capturePlace("/visits", "entry-example", "cursor-page-2");

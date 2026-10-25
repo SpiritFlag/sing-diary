@@ -24,7 +24,7 @@ export function useDiaryPages<T extends { nextCursor: string | null }>(key: stri
   } };
 }
 
-export function useRestorePlace(url: string, ready: boolean) {
+export function useRestorePlace(url: string, ready: boolean, revision?: number) {
   useLayoutEffect(() => {
     if (!ready) return;
     const place = savedPlace(url);
@@ -39,13 +39,15 @@ export function useRestorePlace(url: string, ready: boolean) {
       } else window.scrollTo(0, place.anchor.startsWith("entry-") ? 0 : place.scrollY);
     }); });
     return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
-  }, [url, ready]);
+  }, [url, ready, revision]);
 }
 
 export function updateEntryCache(client: QueryClient, entry: Partial<Entry> & { id: string; visitId: string }, summary?: Summary) {
   client.setQueryData<Entry>(["entry", entry.id], old => old ? { ...old, ...entry } : undefined);
   updateEntryLists(client, entry);
   if (summary) client.setQueryData(["today"], summary);
+  if (entry.songId) void client.invalidateQueries({ queryKey: ["songHistory", entry.songId], refetchType: "none" });
+  void client.invalidateQueries({ queryKey: ["stats"], refetchType: "none" });
 }
 export function updateEntryLists(client: QueryClient, entry: Partial<Entry> & { id: string; visitId: string }) {
   client.setQueriesData<InfiniteData<EntryPage, string | null>>({ queryKey: ["visitEntries", entry.visitId] }, old => old ? {

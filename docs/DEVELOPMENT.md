@@ -28,7 +28,7 @@ Clerk의 keyless 임시 앱 생성은 사용하지 않는다.
 | 인증 | 기존 Universe Clerk 앱의 개발 인스턴스 | 개발 키로 로그인·로그아웃. 공유 앱의 설정 변경/테스트 사용자 생성은 별도 합의 |
 | 개발 DB | 새 `sing-diary` Neon 프로젝트 / `development` 브랜치 / `sing_diary` DB | 신규 앱 구현과 합성 데이터 |
 | 테스트 DB | 같은 신규 프로젝트 / `sing_diary_test` DB | 명시적 테스트 연결. 합성 owner의 데이터만 생성/정리하고 다른 자료는 보존 |
-| 기존 운영 | `sing-diary-legacy` 및 기존 배포 | DB 변경·초기화·마이그레이션·자료 이전 금지. 새 앱 검증 후 주소 전환만 별도 승인됨 |
+| 기존 운영 | `sing-diary-legacy` 및 기존 배포 | 원본 DB 변경·삭제·초기화 금지. 사용자 후속 승인으로 읽기 전용 복사 이전 완료. [LEGACY_MIGRATION.md](LEGACY_MIGRATION.md) 참조 |
 | 배포 | 신규 `sing-diary-app` | 2026-10-25 공개 저장소 push/Git 자동 배포 승인. [DEPLOYMENT.md](DEPLOYMENT.md) 참조 |
 
 2026-10-25 사용자 결정으로 기존 DB 브랜치 대신 **신규 프로젝트**를 만들었다.

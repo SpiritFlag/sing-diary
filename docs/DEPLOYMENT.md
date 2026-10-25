@@ -68,3 +68,5 @@ Vercel build에는 마이그레이션/seed 명령을 넣지 않았다. 매 push�
 - Git 전체 이력 비밀정보 검사: 206개 blob, 합성 테스트 문자열 7건만 확인, 실제 키/DB 비밀번호 검출 0건. `.local`, 환경 파일, 로컬 인증/검증 산출물은 push하지 않았다.
 
 운영 주소: [Sing Diary](https://sing-diary.spiritflag.work) · [GitHub](https://github.com/SpiritFlag/sing-diary) · [Vercel 프로젝트](https://vercel.com/spiritflag-universe/sing-diary-app).
+
+이후 사용자의 별도 요청으로 기존 자료를 복사 이전했다. TJ 전용 제목/빈 KY 제목과 승인한 Universe 계정 연결을 적용했고, 원본은 그대로 보존한다. 실행/검증 정책은 [LEGACY_MIGRATION.md](LEGACY_MIGRATION.md)를 참조한다.

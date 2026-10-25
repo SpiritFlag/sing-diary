@@ -27,6 +27,12 @@ export function AccountQueryProvider({ accountId, children }: { accountId: strin
     client.clear();
   }, [client]);
 
+  useEffect(() => {
+    const previous = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => { history.scrollRestoration = previous; };
+  }, []);
+
   return <QueryClientProvider client={client}>{storageReady ? children : <p role="status" className="loading">기록장을 준비하고 있어요.</p>}</QueryClientProvider>;
 }
 

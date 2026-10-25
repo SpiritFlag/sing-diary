@@ -16,6 +16,7 @@
     "test:db": "vitest run --project database",
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
+    "db:seed:dev": "node --env-file-if-exists=.env.local scripts/seed-demo.ts",
     "db:migrate:test": "node --env-file-if-exists=.env.local scripts/migrate.ts test",
     "db:migrate:dev": "node --env-file-if-exists=.env.local scripts/migrate.ts development",
     "pretest:db": "npm run db:migrate:test",

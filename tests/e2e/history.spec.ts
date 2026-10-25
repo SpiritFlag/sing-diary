@@ -6,6 +6,10 @@ async function mockHistory(page: Page) {
   const calls: string[] = [];
   const range = (period: string) => ({ period, from: period === "all" ? null : "2026-07-28", to: "2026-10-25" });
   const day = (ago: number) => new Date(Date.parse("2026-10-25T00:00:00Z") - ago * 86400000).toISOString().slice(0, 10);
+  await page.route("**/api/songs/*", async route => {
+    const id = new URL(route.request().url()).pathname.split("/")[3], source = diary.pastEntries.find(e => e.songId === id)!;
+    return route.fulfill({ json: { id, displayTitle: source.title, artist: source.artist, memo: null, variants: (["KY", "TJ"] as const).map(brand => ({ brand, title: null, number: source.number, support: "unknown" })) } });
+  });
   await page.route("**/api/stats**", async route => {
     const params = new URL(route.request().url()).searchParams, brand = params.get("brand") ?? "KY", sort = params.get("sort") ?? "frequent";
     calls.push(`/api/stats?${params}`);
@@ -43,6 +47,14 @@ test("rankings show period, device and sample criteria and retain rank position 
   await expect(page.getByRole("img", { name: "KY 점수 추이" })).toBeVisible();
   await expect(page.getByRole("table")).toContainText("0.000점");
   await expect(page.getByRole("table")).toContainText("미채점");
+  const historyUrl = page.url();
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("link", { name: "곡 정보 수정", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "곡 정보 정리" })).toBeVisible();
+    await page.getByRole("link", { name: "점수 이력 보기", exact: true }).click();
+    await expect(page).toHaveURL(historyUrl);
+    await expect(page.getByRole("table")).toBeVisible();
+  }
   await page.getByRole("link", { name: "← 이전 목록" }).click();
   await expect(first.getByRole("link")).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

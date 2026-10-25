@@ -14,6 +14,8 @@ import { DiaryErrorView } from "./diary-shared";
 type Field = "displayTitle" | "artist" | "memo" | "title" | "number" | "support";
 export function SongDetail({ songId }: { songId: string }) {
   const params = useSearchParams(), client = useQueryClient();
+  const from = safeReturnUrl(params.get("from"), "/songs");
+  const historyUrl = from.startsWith(`/songs/${songId}/history`) ? from : `/songs/${songId}/history?from=${encodeURIComponent(from)}`;
   const query = useQuery({ queryKey: ["song", songId], queryFn: ({ signal }) => diaryApi<Song>(`/api/songs/${songId}`, { signal }), retry: false });
   function updated(response: Song, field: Field, brand?: Brand) {
     // Merge only the acknowledged field; a slower response must not revert a different saved field.
@@ -38,7 +40,7 @@ export function SongDetail({ songId }: { songId: string }) {
   return <main id="main" className="diary-main"><Link href={safeReturnUrl(params.get("from"), "/songs")} className="back-link" scroll={false}>← 내 곡으로</Link>
     <div className="page-heading"><p className="eyebrow">SONG DETAILS</p><h1>곡 정보 정리</h1><p>한 항목씩 저장해요. 실패한 입력은 그 칸에 그대로 남아요.</p></div>
     {query.isPending && <p role="status">곡 정보를 읽고 있어요.</p>}{query.isError && <DiaryErrorView error={query.error} retry={() => void query.refetch()} />}
-    {query.data && <Link href={`/songs/${songId}/history?from=${encodeURIComponent(`/songs/${songId}?${params}`)}`} className="button button-outline">점수 이력 보기</Link>}
+    {query.data && <Link href={historyUrl} className="button button-outline">점수 이력 보기</Link>}
     {query.data && <section className="song-editor" aria-label="곡 정보 편집">
       <EditField songId={songId} field="displayTitle" label="공통 제목" initial={query.data.displayTitle} updated={updated} />
       <EditField songId={songId} field="artist" label="가수" initial={query.data.artist} updated={updated} />

@@ -84,7 +84,7 @@
 `src/server/schema.ts` → `drizzle-kit generate` → 버전 관리된 `drizzle/` SQL → Drizzle migrator로 적용한다.
 최초 마이그레이션은 ENUM/테이블/제약/인덱스 생성뿐이며 기존 데이터 삭제나 변환이 없다.
 적용한 마이그레이션 파일을 다시 고치지 않고 다음 마이그레이션을 생성한다.
-실행 스크립트는 기존 URL 검증에 더해 **새 Sing Diary endpoint와 DB 이름을 고정**하고, 운영 환경을 거절한다. 직접 연결로 실행한다.
+실행 스크립트는 기존 URL 검증에 더해 **새 Sing Diary의 대상별 endpoint와 DB 이름을 고정**한다. 개발/테스트 명령은 운영 환경을 거절하며, 별도 production 대상은 승인된 신규 운영 브랜치/DB와 production 환경이 함께 일치해야 한다. 직접 연결로 실행한다.
 
 통합 테스트는 `sing_diary_test`에서만 실행하며 각 실행마다 무작위 합성 owner를 만든다.
 종료 시 그 owner들의 Entry→Variant→Song→Visit만 제거한다. truncate/drop/reset이나 다른 사용자 자료 정리는 하지 않는다.

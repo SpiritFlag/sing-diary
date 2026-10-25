@@ -28,16 +28,16 @@ Clerk의 keyless 임시 앱 생성은 사용하지 않는다.
 | 인증 | 기존 Universe Clerk 앱의 개발 인스턴스 | 개발 키로 로그인·로그아웃. 공유 앱의 설정 변경/테스트 사용자 생성은 별도 합의 |
 | 개발 DB | 새 `sing-diary` Neon 프로젝트 / `development` 브랜치 / `sing_diary` DB | 신규 앱 구현과 합성 데이터 |
 | 테스트 DB | 같은 신규 프로젝트 / `sing_diary_test` DB | 명시적 테스트 연결. 합성 owner의 데이터만 생성/정리하고 다른 자료는 보존 |
-| 기존 운영 | `sing-diary-legacy` 및 기존 배포 | 변경·초기화·마이그레이션·자료 이전 금지 |
-| 배포 | 아직 연결하지 않음 | 신규 Vercel 연결/Preview/운영 배포는 별도 요청 시 진행 |
+| 기존 운영 | `sing-diary-legacy` 및 기존 배포 | DB 변경·초기화·마이그레이션·자료 이전 금지. 새 앱 검증 후 주소 전환만 별도 승인됨 |
+| 배포 | 신규 `sing-diary-app` | 2026-10-25 공개 저장소 push/Git 자동 배포 승인. [DEPLOYMENT.md](DEPLOYMENT.md) 참조 |
 
 2026-10-25 사용자 결정으로 기존 DB 브랜치 대신 **신규 프로젝트**를 만들었다.
 Singi 무료 조직, Singapore (`aws-ap-southeast-1`), PostgreSQL 18, compute 0.25 CU를 사용한다.
 절전 시간은 무료 계정에서 변경이 거절되어 계정 기본 설정을 유지했다.
 유료 플랜 전환은 하지 않았다.
 
-연결 문자열과 비밀번호는 `.env.local`에만 두고 Git/배포에 포함하지 않는다.
-운영 환경변수나 기존 DB 연결 문자열을 복사하지 않는다.
+개발 연결 문자열과 비밀번호는 `.env.local`에 두고 Git에 포함하지 않는다.
+실 배포는 별도 운영 DB/Universe 운영 키를 Vercel 환경변수에 설정한다. 기존 DB 연결 문자열은 복사하지 않는다.
 
 ### Clerk
 
@@ -74,7 +74,7 @@ Universe 앱의 **개발** 인스턴스 키 두 개를 설정한다.
 이 명령의 pretest 단계는 테스트 DB에 Drizzle migration을 적용한다. 통과 후
 `npm run db:migrate:dev`로 **새 프로젝트의 개발 DB에만** 같은 SQL을 적용한다.
 스크립트는 승인된 endpoint·DB 이름과 비운영 환경을 확인하고 직접 연결을 사용한다.
-운영 DB용 실행 명령과 reset/drop/truncate 명령은 제공하지 않는다.
+승인된 신규 운영 endpoint/DB만 허용하는 `db:migrate:production` 명령을 별도로 제공한다. reset/drop/truncate 명령은 제공하지 않는다.
 
 ```sh
 npm run typecheck

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev --hostname localhost",
@@ -22,7 +22,8 @@
     "db:migrate:test": "node --env-file-if-exists=.env.local scripts/migrate.ts test",
     "db:migrate:dev": "node --env-file-if-exists=.env.local scripts/migrate.ts development",
     "pretest:db": "npm run db:migrate:test",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "db:migrate:production": "node --env-file=.local/deployment/database.env scripts/migrate.ts production"
   },
   "dependencies": {
     "@clerk/nextjs": "7.9.20",

@@ -17,3 +17,13 @@ it("rejects production, unspecified targets and unexpected database names", () =
   expect(() => migrationTarget(env, undefined)).toThrow("명시적으로");
   expect(() => migrationTarget({ ...env, DATABASE_URL: env.DATABASE_URL.replace("/sing_diary?", "/legacy?"), DATABASE_ALLOWED_NAME: "legacy" }, "development")).toThrow("신규 Sing Diary");
 });
+
+it("pins an explicit production migration to the new production endpoint and empty database", () => {
+  const productionHost = "ep-tiny-credit-aoi2ift4-pooler.c-2.ap-southeast-1.aws.neon.tech";
+  const production = { SING_DIARY_ENV: "production", DATABASE_URL: `postgresql://synthetic:secret@${productionHost}/sing_diary_production?sslmode=verify-full`, DATABASE_ALLOWED_HOST: productionHost, DATABASE_ALLOWED_NAME: "sing_diary_production" };
+  expect(migrationTarget(production, "production").database).toBe("sing_diary_production");
+  expect(() => migrationTarget(production, "development")).toThrow("운영");
+  expect(() => migrationTarget(env, "production")).toThrow("운영");
+  expect(() => migrationTarget({ ...production, DATABASE_URL: production.DATABASE_URL.replace(productionHost, host), DATABASE_ALLOWED_HOST: host }, "production")).toThrow("신규 Sing Diary");
+  expect(() => migrationTarget({ ...production, DATABASE_URL: production.DATABASE_URL.replace("/sing_diary_production?", "/sing_diary?"), DATABASE_ALLOWED_NAME: "sing_diary" }, "production")).toThrow("신규 Sing Diary");
+});

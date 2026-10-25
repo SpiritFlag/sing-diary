@@ -1,5 +1,4 @@
-/.local/developlog-activity/
-/.local/performance/
+/.local/
 node_modules/
 .next/
 out/

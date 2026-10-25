@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { ClerkProvider } from "@clerk/nextjs";
 import { clerkConfigured } from "@/lib/config";
 import { AccountQueryProvider, QueryProvider } from "@/components/query-provider";
@@ -12,7 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   const configured = clerkConfigured(process.env);
   const content = <>
     <a className="skip-link" href="#main">본문으로 건너뛰기</a>
-    <header className="site-header"><Link href="/" className="wordmark" aria-label="Sing Diary 홈"><span aria-hidden="true">s.</span> sing diary</Link>{configured ? <AccountMenu /> : <span className="status-tag">첫 페이지를 준비 중</span>}</header>
+    <header className="site-header"><Link href="/" className="wordmark" aria-label="Sing Diary 홈"><Image src="/brand/sing-diary-profile.webp" alt="" width={52} height={52} className="brand-avatar" /> sing diary</Link>{configured ? <AccountMenu /> : <span className="status-tag">첫 페이지를 준비 중</span>}</header>
     {children}
     <footer className="site-footer">한 곡씩, 나의 목소리를 모으는 곳.</footer>
   </>;

@@ -112,6 +112,12 @@ Query 캐시는 계정 경계에서 새로 만들며 이전 요청을 취소하�
 탭 저장소에서는 `sing-diary:` 접두사만 정리하고, 같은 계정의 새로고침은 초안을 보존한다.
 다른 계정으로 바뀌면 저장소 정리가 끝난 뒤에만 하위 화면을 마운트한다.
 
+## 앱 프로필
+
+앱 프로필은 사용자가 제공한 `public/brand/sing-diary-profile.png` 원본을 보존하고,
+동일 이미지의 512px WebP를 헤더와 홈 기록장에 표시한다. `src/app/favicon.ico`는
+16/32/48/64/256px를 포함하며, `icon.png`(192px)와 `apple-icon.png`(180px)도 같은 원본에서 변환했다.
+
 ## 참고한 공식 문서
 
 - [Next.js App Router 설치](https://nextjs.org/docs/app/getting-started/installation)

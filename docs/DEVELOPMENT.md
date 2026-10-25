@@ -114,9 +114,9 @@ Query 캐시는 계정 경계에서 새로 만들며 이전 요청을 취소하�
 
 ## 앱 프로필
 
-앱 프로필은 사용자가 제공한 `public/brand/sing-diary-profile.png` 원본을 보존하고,
-동일 이미지의 512px WebP를 헤더와 홈 기록장에 표시한다. `src/app/favicon.ico`는
-16/32/48/64/256px를 포함하며, `icon.png`(192px)와 `apple-icon.png`(180px)도 같은 원본에서 변환했다.
+사용자가 제공한 두 원본을 `public/brand/`에 보존한다. 상세 버전인 `sing-diary-profile.png`의
+512px WebP는 홈 본문에 표시하고, 간결한 `sing-diary-avatar.png`의 256px WebP는 상단 프로필에 표시한다.
+`src/app/favicon.ico`(16/32/48/64/256px), `icon.png`(192px), `apple-icon.png`(180px)는 간결한 버전에서 변환했다.
 
 ## 참고한 공식 문서
 

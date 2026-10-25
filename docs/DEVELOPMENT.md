@@ -117,6 +117,7 @@ Query 캐시는 계정 경계에서 새로 만들며 이전 요청을 취소하�
 사용자가 제공한 두 원본을 `public/brand/`에 보존한다. 상세 버전인 `sing-diary-profile.png`의
 512px WebP는 홈 본문에 표시하고, 간결한 `sing-diary-avatar.png`의 256px WebP는 상단 프로필에 표시한다.
 `src/app/favicon.ico`(16/32/48/64/256px), `icon.png`(192px), `apple-icon.png`(180px)는 간결한 버전에서 변환했다.
+상단 원본과 모든 파생 아이콘의 투명 배경을 유지한다. 상단 이미지는 static import로 콘텐츠 해시 URL을 사용해 교체 후 이전 이미지 캐시가 남는 것을 피한다.
 
 ## 참고한 공식 문서
 

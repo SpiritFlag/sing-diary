@@ -1,8 +1,9 @@
 import "server-only";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { idSchema, scoreSchema, selectSongSchema, seoulDate, validScoreForBrand } from "@/lib/diary-contract";
-import type { DiaryDb } from "./db";
+import { idSchema, registerNumberSchema, scoreSchema, selectSongSchema, seoulDate, validScoreForBrand } from "@/lib/diary-contract";
+import { createSong } from "./songs";
+import type { DiaryDb, DiaryWriter } from "./db";
 import { entries, songs, songVariants, visits } from "./schema";
 import { DiaryError, notFound } from "./errors";
 import { cursorFor, entryDto, entryView, parseCursor, visitSummary } from "./diary-reads";
@@ -13,7 +14,7 @@ export async function getEntry(db: DiaryDb, ownerId: string, entryId: string) {
   return await entryView(db, ownerId, entryId) ?? notFound("ENTRY");
 }
 
-export async function selectSong(db: DiaryDb, ownerId: string, visitId: string, input: unknown) {
+export async function selectSong(db: DiaryWriter, ownerId: string, visitId: string, input: unknown) {
   idSchema.parse(visitId);
   const data = selectSongSchema.parse(input);
   return db.transaction(async tx => {
@@ -51,6 +52,20 @@ export async function saveScore(db: DiaryDb, ownerId: string, entryId: string, i
     throw new DiaryError("REVISION_CONFLICT", 409, "다른 요청이 먼저 저장되었습니다. 현재 기록을 확인하세요.", { current });
   }
   return { entry: entryDto(updated), todaySummary: await visitSummary(db, ownerId) };
+}
+
+export async function registerNumber(db: DiaryDb, ownerId: string, visitId: string, input: unknown) {
+  idSchema.parse(visitId);
+  const data = registerNumberSchema.parse(input);
+  return db.transaction(async tx => {
+    const [visit] = await tx.select({ id: visits.id }).from(visits).where(and(eq(visits.id, visitId), eq(visits.ownerId, ownerId))).for("update");
+    if (!visit) return notFound("VISIT");
+    // Serialize this owner's normalized brand/number across visits, including response-loss retries.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([ownerId, data.brand, data.number])}, 0))`);
+    const [known] = await tx.select({ songId: songVariants.songId }).from(songVariants).where(and(eq(songVariants.ownerId, ownerId), eq(songVariants.brand, data.brand), eq(songVariants.number, data.number)));
+    const songId = known?.songId ?? (await createSong(tx, ownerId, { variants: [{ ...data, support: "available" }] })).id;
+    return selectSong(tx, ownerId, visitId, { songId, brand: data.brand });
+  });
 }
 
 const entriesPage = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(30), cursor: z.string().max(300).optional() });

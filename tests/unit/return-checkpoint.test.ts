@@ -7,6 +7,8 @@ it("accepts only diary-internal return destinations", () => {
   for (const url of ["https://other.example", "//other.example", "javascript:alert(1)", "/\\other.example", "/sign-in", "/visits/invalid-id"]) expect(safeReturnUrl(url)).toBe("/today");
   expect(safeReturnUrl("/visits?q=봄&month=2026-10")).toBe("/visits?q=%EB%B4%84&month=2026-10");
   expect(safeReturnUrl("/today")).toBe("/today");
+  expect(safeReturnUrl("/songs?q=12345&brand=KY")).toBe("/songs?q=12345&brand=KY");
+  expect(safeReturnUrl("/songs/export")).toBe("/today");
 });
 it("stores only navigation coordinates and recognizes a same-document score history", () => {
   const place = capturePlace("/visits", "entry-example", "cursor-page-2");

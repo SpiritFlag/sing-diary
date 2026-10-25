@@ -16,7 +16,7 @@ export function safeReturnUrl(value: string | null | undefined, fallback = "/tod
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return fallback;
   try {
     const url = new URL(value, "https://sing-diary.invalid");
-    if (url.origin !== "https://sing-diary.invalid" || !/^\/(?:today|visits(?:\/[0-9a-f-]{36})?)$/.test(url.pathname)) return fallback;
+    if (url.origin !== "https://sing-diary.invalid" || !/^\/(?:today|(?:visits|songs)(?:\/[0-9a-f-]{36})?)$/.test(url.pathname)) return fallback;
     return url.pathname + url.search;
   } catch { return fallback; }
 }

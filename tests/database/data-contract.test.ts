@@ -7,8 +7,8 @@ import { databaseTarget } from "@/lib/config";
 import { seoulDate } from "@/lib/diary-contract";
 import * as schema from "@/server/schema";
 import { createVisit, getVisit, listVisits } from "@/server/visits";
-import { createSong, getSong, listSongs } from "@/server/songs";
-import { getEntry, listEntries, saveScore, selectSong } from "@/server/entries";
+import { createSong, editSong, getSong, listSongs } from "@/server/songs";
+import { getEntry, listEntries, registerNumber, saveScore, selectSong } from "@/server/entries";
 import { visitSummary } from "@/server/diary-reads";
 
 const target = databaseTarget(process.env, "test");
@@ -43,6 +43,63 @@ afterAll(async () => {
 });
 
 describe("real PostgreSQL data contract", () => {
+  it("registers normalized numbers atomically and converges retries across visits", async () => {
+    const a = owner(), visit = await visitFor(a), other = await visitFor(a, "2026-10-24");
+    const responses = await Promise.all(Array.from({ length: 4 }, (_, i) => registerNumber(db, a, i % 2 ? other.id : visit.id, { brand: "KY", number: "00012345" })));
+    expect(new Set(responses.map(r => r.entry.songId)).size).toBe(1);
+    expect(new Set(responses.map(r => r.entryId)).size).toBe(2);
+    const first = responses[0];
+    await saveScore(db, a, first.entryId, { revision: 0, score: "98.765" });
+    const retry = await registerNumber(db, a, visit.id, { brand: "KY", number: "12345" });
+    expect(retry).toMatchObject({ created: false, entry: { score: "98.765", revision: 1 } });
+    expect((await getSong(db, a, first.entry.songId)).variants).toEqual(expect.arrayContaining([expect.objectContaining({ brand: "KY", number: "12345", support: "available" }), expect.objectContaining({ brand: "TJ", number: null, support: "unknown" })]));
+    expect((await listSongs(db, a, {})).items).toHaveLength(1);
+    const tj = await registerNumber(db, a, visit.id, { brand: "TJ", number: "12345" });
+    expect(tj.entry.songId).not.toBe(first.entry.songId);
+    const b = owner();
+    await expect(registerNumber(db, b, visit.id, { brand: "KY", number: "12345" })).rejects.toMatchObject({ code: "VISIT_NOT_FOUND" });
+    expect((await listSongs(db, b, {})).items).toHaveLength(0);
+  });
+
+  it("rolls back a brand-number collision and preserves independently saved metadata", async () => {
+    const a = owner(), visit = await visitFor(a);
+    const first = await registerNumber(db, a, visit.id, { brand: "KY", number: "45678" });
+    const second = await createSong(db, a, { displayTitle: "다른 곡" });
+    await Promise.all([editSong(db, a, second.id, { field: "artist", value: "저장한 가수" }), editSong(db, a, second.id, { field: "title", brand: "TJ", value: "TJ 전용 제목" })]);
+    await expect(editSong(db, a, second.id, { field: "number", brand: "KY", value: "0045678" })).rejects.toBeDefined();
+    const current = await getSong(db, a, second.id);
+    expect(current.artist).toBe("저장한 가수");
+    expect(current.variants.find(v => v.brand === "TJ")?.title).toBe("TJ 전용 제목");
+    expect(current.variants.find(v => v.brand === "KY")).toMatchObject({ number: null, support: "unknown" });
+    await expect(editSong(db, a, first.entry.songId, { field: "support", brand: "KY", value: "unsupported" })).rejects.toMatchObject({ code: "NUMBER_SUPPORT_CONFLICT" });
+    const b = owner(); await expect(editSong(db, b, second.id, { field: "artist", value: "다른 계정" })).rejects.toMatchObject({ code: "SONG_NOT_FOUND" });
+    await editSong(db, a, second.id, { field: "support", brand: "KY", value: "unsupported" });
+    await expect(selectSong(db, a, visit.id, { songId: second.id, brand: "KY" })).rejects.toMatchObject({ code: "SONG_UNSUPPORTED" });
+  });
+
+  it("rolls back the new song and both variants when the entry insert fails", async () => {
+    const a = owner(), visit = await visitFor(a);
+    await db.update(schema.visits).set({ lastPosition: 2147483647 }).where(and(eq(schema.visits.id, visit.id), eq(schema.visits.ownerId, a)));
+    await expect(registerNumber(db, a, visit.id, { brand: "KY", number: "12345678" })).rejects.toBeDefined();
+    expect((await listSongs(db, a, {})).items).toHaveLength(0);
+    expect((await db.select().from(schema.songVariants).where(eq(schema.songVariants.ownerId, a)))).toHaveLength(0);
+    expect((await listEntries(db, a, visit.id, {})).items).toHaveLength(0);
+  });
+
+  it("searches both brand titles, artist and normalized numbers and filters missing fields", async () => {
+    const a = owner(), blank = await createSong(db, a, { variants: [{ brand: "KY", number: "76543", support: "available" }] });
+    await editSong(db, a, blank.id, { field: "title", brand: "TJ", value: "TJ 별칭" });
+    await editSong(db, a, blank.id, { field: "artist", value: "내 가수" });
+    for (const q of ["TJ 별칭", "내 가수", "0076543"]) expect((await listSongs(db, a, { q })).items.map(s => s.id)).toContain(blank.id);
+    expect((await listSongs(db, a, { brand: "KY", missing: "title" })).items.map(s => s.id)).toContain(blank.id);
+    expect((await listSongs(db, a, { brand: "TJ", missing: "title" })).items).toHaveLength(0);
+    expect((await listSongs(db, a, { brand: "KY", missing: "number" })).items).toHaveLength(0);
+    expect((await listSongs(db, a, { brand: "TJ", missing: "unknown" })).items).toHaveLength(1);
+    expect((await listSongs(db, a, { missing: "artist" })).items).toHaveLength(0);
+    await editSong(db, a, blank.id, { field: "support", brand: "TJ", value: "unsupported" });
+    expect((await listSongs(db, a, { brand: "TJ", missing: "unsupported" })).items).toHaveLength(1);
+    const stranger = owner(); expect((await listSongs(db, stranger, { q: "76543" })).items).toHaveLength(0);
+  });
   it("converges concurrent same-day visit creation without replacing metadata", async () => {
     const a = owner();
     const first = await createVisit(db, a, { visitDate: "2026-10-25", place: "처음 장소", defaultBrand: "KY" });
@@ -249,6 +306,29 @@ describe("real PostgreSQL data contract", () => {
     expect(forged.status).toBe(422);
     activeOwner = owner();
     expect((await entryApi.GET(request(`/api/entries/${selected.entryId}`, "GET"), context)).status).toBe(404);
+    activeOwner = null;
+  });
+
+  it("serves number registration, field edits and missing filters through authenticated HTTP handlers", async () => {
+    const numberApi = await import("@/app/api/visits/[id]/entries/number/route"), songApi = await import("@/app/api/songs/[id]/route"), songsApi = await import("@/app/api/songs/route");
+    const a = owner(), visit = await visitFor(a), context = { params: Promise.resolve({ id: visit.id }) };
+    const request = (path: string, method: string, body?: unknown) => new Request(`http://localhost:3000${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const path = `/api/visits/${visit.id}/entries/number`;
+    activeOwner = null;
+    expect((await numberApi.POST(request(path, "POST", { brand: "KY", number: "12345" }), context)).status).toBe(401);
+    activeOwner = a;
+    const created = await numberApi.POST(request(path, "POST", { brand: "KY", number: "0012345" }), context);
+    expect(created.status).toBe(201); const result = await created.json();
+    const retry = await numberApi.POST(request(path, "POST", { brand: "KY", number: "12345" }), context);
+    expect(retry.status).toBe(200); expect((await retry.json()).entryId).toBe(result.entryId);
+    const songContext = { params: Promise.resolve({ id: result.entry.songId }) }, songPath = `/api/songs/${result.entry.songId}`;
+    const edited = await songApi.PATCH(request(songPath, "PATCH", { field: "displayTitle", value: "HTTP 번호 곡" }), songContext);
+    expect(edited.status).toBe(200); expect((await edited.json()).displayTitle).toBe("HTTP 번호 곡");
+    const filtered = await songsApi.GET(request("/api/songs?brand=TJ&missing=unknown&q=HTTP", "GET"));
+    expect((await filtered.json()).items.map((s: { id: string }) => s.id)).toContain(result.entry.songId);
+    expect((await songApi.PATCH(request(songPath, "PATCH", { field: "artist", value: "불법 추가 필드", ownerId: "forged" }), songContext)).status).toBe(422);
+    activeOwner = owner();
+    expect((await songApi.PATCH(request(songPath, "PATCH", { field: "artist", value: "다른 계정" }), songContext)).status).toBe(404);
     activeOwner = null;
   });
 });

@@ -13,8 +13,8 @@ export function seoulDate(now: Date = new Date()) {
 }
 
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional().transform(value => value || null);
-const numberSchema = z.string().trim().regex(/^\d{1,8}$/).transform(v => v.replace(/^0+(?=\d)/, "")).refine(v => v !== "0", "곡 번호는 1 이상이어야 합니다.");
-const variantSchema = z.strictObject({
+export const numberSchema = z.string().trim().regex(/^\d{1,8}$/).transform(v => v.replace(/^0+(?=\d)/, "")).refine(v => v !== "0", "곡 번호는 1 이상이어야 합니다.");
+export const variantSchema = z.strictObject({
   brand: brandSchema,
   title: optionalText(300),
   number: numberSchema.nullable().optional(),
@@ -27,6 +27,15 @@ export const createSongSchema = z.strictObject({
   variants: z.array(variantSchema).max(2).default([]),
 }).refine(v => new Set(v.variants.map(item => item.brand)).size === v.variants.length, "같은 브랜드를 두 번 지정할 수 없습니다.");
 export const selectSongSchema = z.strictObject({ songId: idSchema, brand: brandSchema.optional() });
+export const registerNumberSchema = z.strictObject({ brand: brandSchema, number: numberSchema });
+export const editSongSchema = z.discriminatedUnion("field", [
+  z.strictObject({ field: z.literal("displayTitle"), value: optionalText(300) }),
+  z.strictObject({ field: z.literal("artist"), value: optionalText(200) }),
+  z.strictObject({ field: z.literal("memo"), value: optionalText(2_000) }),
+  z.strictObject({ field: z.literal("title"), brand: brandSchema, value: optionalText(300) }),
+  z.strictObject({ field: z.literal("number"), brand: brandSchema, value: numberSchema.nullable() }),
+  z.strictObject({ field: z.literal("support"), brand: brandSchema, value: z.enum(["unknown", "available", "unsupported"]) }),
+]);
 export const scoreSchema = z.strictObject({
   score: z.union([z.null(), z.string().max(7).regex(/^(?:0|[1-9]\d{0,2})(?:\.\d{1,3})?$/)]),
   revision: z.number().int().min(0).max(2_147_483_646),

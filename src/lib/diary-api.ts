@@ -1,6 +1,9 @@
 import type { getEntry, listEntries, saveScore, selectSong } from "@/server/entries";
 import type { createVisit, listVisits } from "@/server/visits";
 import type { visitSummary } from "@/server/diary-reads";
+import type { getSong, listSongs } from "@/server/songs";
+export type Song = Awaited<ReturnType<typeof getSong>>;
+export type SongPage = Awaited<ReturnType<typeof listSongs>>;
 
 export type Visit = Awaited<ReturnType<typeof createVisit>>["visit"];
 export type VisitPage = Awaited<ReturnType<typeof listVisits>>;

@@ -6,13 +6,15 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { diaryApi, type EntryPage, type Summary, type Visit } from "@/lib/diary-api";
 import { seoulDate, type Brand } from "@/lib/diary-contract";
-import { beginRoundtrip, capturePlace } from "@/lib/return-checkpoint";
+import { beginRoundtrip, capturePlace, savedPlace } from "@/lib/return-checkpoint";
 import { useDiaryPages, useRestorePlace, useToday } from "./diary-query";
 import { DiaryErrorView, displayScore } from "./diary-shared";
 import { useOperation } from "./use-operation";
+import { NumberRegistration, useSongSelection } from "./song-selection";
 
 export function TodayDiary() {
   const today = useToday(), client = useQueryClient();
+  const selection = useSongSelection("/today");
   const scope = useOperation();
   const [brand, setBrand] = useState<Brand>("KY"), [place, setPlace] = useState(""), [creating, setCreating] = useState(false), [error, setError] = useState<Error | null>(null);
   async function start() {
@@ -30,7 +32,7 @@ export function TodayDiary() {
     {today.isPending && <p role="status">오늘 기록을 확인하고 있어요.</p>}{today.isError && <DiaryErrorView error={today.error} retry={() => void today.refetch()} />}{error && <DiaryErrorView error={error} />}
     {today.data && <><div className="today-counts" data-testid="today-summary"><strong>{today.data.total}<small>오늘 부른 곡</small></strong><strong>{today.data.pending}<small>점수 입력 대기</small></strong></div>
       {!today.data.visitId ? <section className="empty-panel"><h2>오늘의 첫 방문을 시작해요</h2><p>먼저 방문을 만들거나, 지난 기록에서 바로 선곡할 수 있어요.</p><div className="selection-settings"><label>기기<select value={brand} onChange={e => setBrand(e.target.value as Brand)}><option value="KY">KY</option><option value="TJ">TJ</option></select></label><label>장소 (선택)<input value={place} onChange={e => setPlace(e.target.value)} maxLength={200} /></label></div><button className="button" disabled={creating} onClick={() => void start()}>{creating ? "방문 저장 중…" : "오늘 방문 시작"}</button><Link href="/visits" className="text-button">지난 기록에서 선곡</Link></section>
-        : <TodayEntries visitId={today.data.visitId} />}</>}
+        : <TodayEntries visitId={today.data.visitId} />}<details className="quick-record" open={savedPlace("/today")?.anchor === "number-registration" || undefined}><summary>새 곡 번호로 기록하기</summary><NumberRegistration selection={selection} /></details></>}
   </main>;
 }
 function TodayEntries({ visitId }: { visitId: string }) {

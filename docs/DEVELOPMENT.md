@@ -125,6 +125,13 @@ Drizzle Kit의 구형 loader 하위 `esbuild`에도 수정된 `0.25.12`를 지�
 원시 보고서는 Git/배포에서 제외한 `.local/performance/report.json`에 남으며, 검토한 결과만 문서로 보존한다.
 `SING_DIARY_METRICS=1`로 성공 API의 숫자 계측 헤더를 켤 수 있다. 기본값은 꺼짐이다.
 
+05는 `/songs`와 `/songs/:id`, 오늘 기록의 ‘새 곡 번호로 기록하기’로 제공한다.
+번호 등록/메타 편집은 새 스키마나 마이그레이션 없이 기존 제약/트랜잭션을 사용한다.
+`npm run test:db`에는 번호 동시 등록/재시도/원자 롤백/필드 수정/결손 필터/새 HTTP 핸들러 검증이 포함된다.
+`npm run test:e2e -- tests/e2e/songs.spec.ts --workers=2`는 등록→점수→검색/행 복귀와 편집 실패 보존을 검사한다.
+Windows에서 빌드와 단위 테스트 동시 실행 시 모듈 import가 5초 제한을 넘긴 관측이 있어, 부하가 높으면 순차 실행하거나 `npm test -- --maxWorkers=2`를 사용한다. 테스트 제한을 늘려 숨기지는 않았다.
+2026-10-25 사용자 결정에 따라 디로그 조회/기록/복구 재시도는 종료했으며, 이후 진행 기록은 로컬 문서와 Git으로 관리한다.
+
 ```text
 src/app/                  App Router 페이지와 HTTP Route Handler
 src/components/           인증 메뉴와 계정별 단일 QueryProvider

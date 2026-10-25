@@ -24,4 +24,5 @@ export function getDb() {
 }
 
 export type DiaryDb = ReturnType<typeof getDb>;
+export type DiaryWriter = Pick<DiaryDb, "select" | "insert" | "update" | "transaction" | "execute">;
 export type DiaryQuery = Pick<DiaryDb, "select" | "insert" | "update">;

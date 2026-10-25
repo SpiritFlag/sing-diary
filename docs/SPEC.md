@@ -50,15 +50,17 @@
 | `/api/visits/:id` | GET | `limit?,cursor?` → `{visit,items,nextCursor}`, Entry 순서 ASC |
 | `/api/visits/:id/entries` | GET | 위 방문 상세와 같은 곡 페이지 |
 | `/api/visits/:id/entries` | POST | `{songId,brand?}` → `{entry,entryId,revision,created,summary,todaySummary}`, 신규 201/재시도 200 |
+| `/api/visits/:id/entries/number` | POST | `{brand,number}` → 기존 선곡 DTO, 신규 Entry 201/기존 200. 곡·두 variant·미채점 Entry 원자 저장 |
 | `/api/songs` | POST | `{displayTitle?,artist?,memo?,variants?}` → 곡 상세+variants, 201 |
-| `/api/songs` | GET | `q?,limit?,cursor?` → `{items,nextCursor}`, ID DESC |
+| `/api/songs` | GET | `q?,brand?,missing?,limit?,cursor?` → `{items,nextCursor}`, ID DESC, 페이지 내 TJ/KY 메타 포함 |
 | `/api/songs/:id` | GET | 곡 상세+variants |
+| `/api/songs/:id` | PATCH | `{field,value,brand?}` → 곡 상세+variants. 한 번에 한 필드만 수정 |
 | `/api/entries/:id` | GET | Entry+현재 표시 제목/가수/번호/지원 상태 |
 | `/api/entries/:id/score` | PATCH | `{score:string\|null,revision:number}` → `{entry,todaySummary}` |
 | `/api/today` | GET | `{visitId,visitDate,total,scored,pending}` |
 
 조회는 owner 범위와 LIMIT를 사용한다. 방문/곡 목록 기본 20, 방문 곡 기본 30, 최대 50이다.
-`limit+1`개로 다음 커서를 판단하며 전체 본문을 조회하지 않는다. 곡 목록은 긴 메모와 variants 전체를 가져오지 않는다.
+`limit+1`개로 다음 커서를 판단하며 전체 본문을 조회하지 않는다. 곡 목록은 긴 메모를 제외하고 현재 페이지 곡의 variant 메타만 한 번에 조회한다.
 방문 검색은 장소 및 수록 곡의 공통/브랜드 제목·가수·번호에 적용된다. `%`/`_`는 와일드카드로 확장하지 않고 입력 문자 그대로 찾는다.
 월 필터는 날짜 범위 조건을 사용한다. 커서는 위치 정보이며 권한 증명이 아니다. 각 페이지에서 owner 조건을 다시 적용한다.
 
@@ -105,7 +107,7 @@ HTTP 핸들러 통합 테스트는 실제 Postgres와 실제 핸들러를 쓰되
 상위 방문 목록 위치와 상세 곡 행 위치는 각각 자신의 URL로 보존한다.
 
 같은 문서의 정상 왕복은 메모리 표식과 history state를 함께 확인해 `router.back()`한다.
-새로고침/직접 진입은 이 메모리 표식이 없으므로 허용된 `/visits`, `/visits/:uuid`, `/today` 내부 URL로 replace한다.
+새로고침/직접 진입은 이 메모리 표식이 없으므로 허용된 `/visits`, `/visits/:uuid`, `/songs`, `/songs/:uuid`, `/today` 내부 URL로 replace한다.
 외부/프로토콜 상대/역슬래시 URL은 거절한다. 복귀 URL 검증은 서버 인증/owner 검증을 대신하지 않는다.
 
 복귀 시 행의 화면 내 상대 offset을 맞추고 해당 선곡 버튼으로 포커스를 복원한다.
@@ -123,6 +125,27 @@ HTTP 핸들러 통합 테스트는 실제 Postgres와 실제 핸들러를 쓰되
 자동 검증: 합성 REST 브라우저 10개와 단위 26개, 고정 모바일 Chromium에서 행/부모 방문 offset 오차 0px, 과거 조회 4→4.
 실제 개발 로그인+신규 DB의 선곡/98.765 저장/복귀도 별도로 관찰했다.
 실휴대폰의 가상 키보드·한손 사용성은 아직 검증한 것으로 취급하지 않는다.
+
+## 내 곡 검색·번호 선등록·빈칸 정리
+
+`/songs`는 q/brand/missing을 URL에 보존하며 제목(공통/TJ/KY)·가수·번호를 검색한다.
+번호 검색은 숫자 입력의 앞 0을 정규화한다. brand는 선곡 기기와 결손 필터 기준이며 검색은 두 기기의 별칭/번호를 모두 찾는다.
+missing은 all/title/artist/number/unknown/unsupported다. title 결손은 공통 제목과 선택 브랜드 제목이 모두 없을 때다.
+번호 없음, 지원 여부 모름, 명시적 미지원은 별도 상태다. 모름은 선곡 가능하고 미지원은 차단한다.
+
+내 곡/오늘 기록에서 번호만으로 등록할 수 있다. 오늘 방문이 없으면 먼저 방문을 만든다.
+기존 방문 대상 번호 등록 트랜잭션은 방문 row lock과 owner·기기·정규화 번호별 transaction advisory lock을 잡고
+기존 variant를 재사용하거나 새 곡/두 variant를 만든 뒤 기존 멱등 선곡 함수를 호출한다.
+새 번호는 해당 기기 available, 반대 기기 unknown, 제목/가수 null로 등록된다. Entry 저장 실패 시 새 곡/variant도 롤백된다.
+반영 후 응답 유실/다른 방문 동시 등록도 같은 번호의 곡 하나로 수렴하고, 기존 채점 기록은 덮어쓰지 않는다.
+
+`/songs/:id`는 공통 제목·가수·메모·브랜드 제목/번호/지원 여부를 필드별로 수정한다.
+번호 설정은 해당 브랜드를 available로 함께 변경한다. 번호가 있는데 unknown/unsupported로 변경하려면 번호를 먼저 비워야 한다.
+서버는 owner 범위의 곡을 잠그고 요청한 필드만 저장한다. 클라이언트도 응답의 해당 필드만 합쳐 늦은 응답이 다른 저장 결과를 되돌리지 않게 한다.
+편집 실패 초안은 열린 화면의 해당 칸에 남는다. 편집 초안의 새로고침 영속화는 제공하지 않는다.
+선택 곡 상세 캐시/방문 Entry의 표시 메타를 갱신하며 점수/revision은 수정하지 않는다.
+메타 편집/번호 등록은 검색 결과의 포함 여부를 바꾸므로 내 곡 목록 캐시만 비운다. 다음 진입 시 저장된 커서의 한 페이지를 새로 읽고 과거 방문 목록은 재조회하지 않는다.
+곡 검색 선곡과 번호 선등록 모두 기존 전용 점수 화면/초안/내부 URL·커서·행 복귀 계약을 사용한다.
 
 ### 04의 수명·실패 방어와 계측
 

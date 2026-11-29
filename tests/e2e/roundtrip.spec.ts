@@ -10,6 +10,7 @@ test("filtered long list → middle song → saved score → same row/filter and
   const visitOffset = (await visit.boundingBox())!.y;
   await visit.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/visits/${pastVisit}`));
+  await page.getByLabel("오늘 부를 기기").selectOption("TJ");
   await page.getByRole("button", { name: "그날의 노래 더 보기" }).click();
   const row = page.locator(`#entry-${uuid(1_044)}`);
   await row.scrollIntoViewIfNeeded();
@@ -20,8 +21,10 @@ test("filtered long list → middle song → saved score → same row/filter and
   await expect(page).toHaveURL(/\/entries\/.*\/score/);
   const returnKey = new URL(page.url()).searchParams.get("returnKey");
   await expect(page.getByText("번호 미입력", { exact: true })).toBeVisible();
+  await expect(page.getByText("TJ", { exact: true })).toBeVisible();
+  expect(fixture.calls.filter(c => c.method === "POST" && c.path === "/api/visits")).toMatchObject([{ body: { defaultBrand: "TJ" } }]);
   await expect(page.getByLabel("이번 곡 점수")).not.toBeFocused();
-  await page.getByLabel("이번 곡 점수").fill("98.765");
+  await page.getByLabel("이번 곡 점수").fill("98");
   await page.getByRole("button", { name: "저장하고 돌아가기", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/visits/${pastVisit}\\?from=`));
   await expect.poll(async () => Math.abs((await row.boundingBox())!.y - offset)).toBeLessThanOrEqual(8);
@@ -30,7 +33,7 @@ test("filtered long list → middle song → saved score → same row/filter and
   await expect(page.getByTestId("today-summary")).toHaveText("1곡 · 미채점 0곡");
   expect(pastQueries()).toBe(before);
   console.log(JSON.stringify({ entryOffsetError: Math.abs((await row.boundingBox())!.y - offset), pastReadsBefore: before, pastReadsAfter: pastQueries() }));
-  expect([...fixture.selected.values()][0]).toMatchObject({ score: "98.765", revision: 1 });
+  expect([...fixture.selected.values()][0]).toMatchObject({ brand: "TJ", score: "98", revision: 1 });
   await page.getByRole("link", { name: "← 방문 목록" }).click();
   await expect(page).toHaveURL(/\/visits\?q=.*&month=2026-10$/);
   await expect(page.getByLabel("노래·가수·장소")).toHaveValue("봄");
@@ -117,11 +120,25 @@ test("lost score response keeps the draft until server confirmation succeeds", a
   expect([...fixture.selected.values()][0].score).toBe("98.765");
 });
 
-test("today starts empty and creates a visit before guiding to past selections", async ({ page }) => {
+test("a TJ visit started today keeps TJ when choosing a song from a past KY visit", async ({ page }) => {
   const fixture = await mockDiary(page);
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "오늘의 첫 방문을 시작해요" })).toBeVisible();
+  await page.getByRole("combobox", { name: "기기", exact: true }).selectOption("TJ");
   await page.getByRole("button", { name: "오늘 방문 시작", exact: true }).click();
   await expect(page.getByRole("heading", { name: "첫 번째 노래를 기다려요" })).toBeVisible();
+  await page.getByRole("link", { name: "지난 기록에서 고르기", exact: true }).click();
+  await page.getByRole("button", { name: "이전 방문 더 보기" }).click();
+  await page.locator(`#visit-${pastVisit}`).getByRole("link").click();
+  const row = page.locator(`#entry-${uuid(1_003)}`);
+  await expect(row).toContainText("KY");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await row.getByRole("button", { name: "오늘 선곡" }).click();
+  await expect(page.getByText("TJ", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("이번 곡 점수")).toHaveAttribute("inputmode", "numeric");
+  await page.getByRole("button", { name: "나중에 입력하고 돌아가기" }).click();
+  await expect(row.getByRole("button", { name: "오늘 선곡" })).toBeFocused();
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  expect([...fixture.selected.values()]).toMatchObject([{ brand: "TJ" }]);
   expect(fixture.calls.filter(c => c.method === "POST" && c.path === "/api/visits")).toHaveLength(1);
 });

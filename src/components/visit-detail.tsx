@@ -20,30 +20,37 @@ function Detail({ visitId, url, from }: { visitId: string; url: string; from: st
   const router = useRouter(), client = useQueryClient(), today = useToday();
   const scope = useOperation();
   const query = useDiaryPages<EntryPage>(["visitEntries", visitId], `/api/visits/${visitId}?limit=30`, url);
-  const [brand, setBrand] = useState<Brand>("KY"), [place, setPlace] = useState("");
+  const [defaultBrand, setDefaultBrand] = useState<Brand>("KY"), [place, setPlace] = useState("");
   const [pendingSong, setPendingSong] = useState<string | null>(null), [error, setError] = useState<Error | null>(null);
   useRestorePlace(url, !!query.data);
   const visit = query.data?.pages[0].visit;
   async function choose(songId: string, anchor: string, cursor: string | null) {
     if (pendingSong || !today.data) return;
-    const checkpoint = beginRoundtrip(capturePlace(url, anchor, cursor));
     const operation = scope.begin();
     setPendingSong(songId); setError(null);
     try {
-      const todayId = today.data.visitDate === seoulDate() ? today.data.visitId : null;
-      const target = todayId ?? (await diaryApi<{ visit: Visit }>("/api/visits", { method: "POST", signal: operation.signal, body: JSON.stringify({ defaultBrand: brand, place }) })).visit.id;
+      let visitId = today.data.visitId;
+      if (today.data.visitDate !== seoulDate()) {
+        const refreshed = await today.refetch({ throwOnError: true });
+        visitId = refreshed.data?.visitId ?? null;
+        if (!operation.current() || !visitId) return;
+      }
+      const checkpoint = beginRoundtrip(capturePlace(url, anchor, cursor));
+      const target = visitId ?? (await diaryApi<{ visit: Visit }>("/api/visits", { method: "POST", signal: operation.signal, body: JSON.stringify({ defaultBrand, place }) })).visit.id;
       if (!operation.current()) return;
-      const result = await diaryApi<Selection>(`/api/visits/${target}/entries`, { method: "POST", signal: operation.signal, body: JSON.stringify({ songId, brand }) });
+      const result = await diaryApi<Selection>(`/api/visits/${target}/entries`, { method: "POST", signal: operation.signal, body: JSON.stringify({ songId }) });
       if (!operation.current()) return;
       updateEntryCache(client, result.entry, result.todaySummary);
-      setPendingSong(null);
       router.push(`/entries/${result.entryId}/score?returnKey=${checkpoint.key}&returnTo=${encodeURIComponent(url)}${result.created ? "" : "&existing=1"}`);
-    } catch (failure) { if (operation.current()) { setError(failure instanceof Error ? failure : new Error("선곡을 저장하지 못했어요. 같은 곡을 다시 선택하면 저장 여부를 확인해요.")); setPendingSong(null); } }
-    finally { operation.done(); }
+    } catch (failure) { if (operation.current()) setError(failure instanceof Error ? failure : new Error("선곡을 저장하지 못했어요. 같은 곡을 다시 선택하면 저장 여부를 확인해요.")); }
+    finally { if (operation.current()) setPendingSong(null); operation.done(); }
   }
   return <main id="main" className="diary-main"><Link href={from} scroll={false} className="back-link">← 방문 목록</Link><TodaySummary />
     <div className="page-heading"><p className="eyebrow">THAT DAY, THOSE SONGS</p><h1>{visit?.visitDate ?? "방문 기록"}</h1><p>{visit?.place || "나의 노래방"} · 그날의 목소리에서 다시 골라요.</p></div>
-    <section className="selection-settings" aria-label="오늘 선곡 설정"><label>오늘 부를 기기<select value={brand} onChange={event => setBrand(event.target.value as Brand)} disabled={!!pendingSong}><option value="KY">KY</option><option value="TJ">TJ</option></select></label>{today.data?.visitId === null && <label>오늘 장소 (선택)<input value={place} onChange={event => setPlace(event.target.value)} maxLength={200} placeholder="첫 선곡과 함께 오늘 방문을 만들어요" /></label>}</section>
+    {today.data?.visitId === null && <section className="selection-settings" aria-label="오늘 선곡 설정">
+      <label>오늘 부를 기기<select value={defaultBrand} onChange={event => setDefaultBrand(event.target.value as Brand)} disabled={!!pendingSong}><option value="KY">KY</option><option value="TJ">TJ</option></select></label>
+      <label>오늘 장소 (선택)<input value={place} onChange={event => setPlace(event.target.value)} disabled={!!pendingSong} maxLength={200} placeholder="첫 선곡과 함께 오늘 방문을 만들어요" /></label>
+    </section>}
     {error && <DiaryErrorView error={error} />}{today.isError && <DiaryErrorView error={today.error} retry={() => void today.refetch()} />}
     {query.isPending && <p role="status" className="loading">그날의 노래를 불러오고 있어요.</p>}
     {query.isError && <DiaryErrorView error={query.error} retry={() => void query.refetch()} />}

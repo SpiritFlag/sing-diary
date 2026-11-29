@@ -29,7 +29,7 @@ function Detail({ visitId, url, from }: { visitId: string; url: string; from: st
     const operation = scope.begin();
     setPendingSong(songId); setError(null);
     try {
-      let visitId = today.data.visitId;
+      let visitId: string | null = today.data.visitId;
       if (today.data.visitDate !== seoulDate()) {
         const refreshed = await today.refetch({ throwOnError: true });
         visitId = refreshed.data?.visitId ?? null;
